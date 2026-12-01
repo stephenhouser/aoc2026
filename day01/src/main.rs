@@ -12,7 +12,7 @@ fn read_data(filename: &str) -> Vec<u64> {
 		.collect()
 }
 
-
+// Find the three items that appear the MOST times in the list
 fn part1(part_numbers: &Vec<u64>) -> u64 {
 	let largest_n = 3;
 	let mut part_counts: HashMap<u64, u64> = HashMap::new();
@@ -37,8 +37,24 @@ fn part1(part_numbers: &Vec<u64>) -> u64 {
 }
 
 
-fn part2(_part_numbers: &Vec<u64>) -> u64 {
-	return 0;
+// Find the three items that appear the LEAST times in the list
+fn part2(part_numbers: &Vec<u64>) -> u64 {
+	let smallest_n = 3;
+	let mut part_counts: HashMap<u64, u64> = HashMap::new();
+
+	// create hash map of part id and the number of the part
+	// vector -> hashmap
+	for &part_id in part_numbers {
+		*part_counts.entry(part_id).or_insert(0) += 1;
+	}
+
+	// collect into vector of (key, value)
+	let mut parts_c: Vec<(_, _)> = part_counts.iter().collect();
+
+	// sort first smallest_n numbers at start of vector
+	parts_c.select_nth_unstable_by(smallest_n - 1, |a, b| a.1.cmp(&b.1));
+
+	return parts_c[..smallest_n].iter().map(|&(part, _)| part).product();
 }
 
 fn main() {
