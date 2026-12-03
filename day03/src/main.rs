@@ -18,15 +18,15 @@ impl Charmap {
 		return Charmap { map };
 	}
 
-	fn get(&self, x: usize, y: usize) -> Option<char> {
+	fn get(&self, x: i64, y: i64) -> Option<char> {
 		return self.map.get(y)?.get(x).copied();
 	}
 
-	fn size_x(&self) -> usize {
+	fn size_x(&self) -> i64 {
 		return self.map[0].len();
 	}
 
-	fn size_y(&self) -> usize {
+	fn size_y(&self) -> i64 {
 		return self.map.len();
 	}
 }
