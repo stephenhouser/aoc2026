@@ -3,6 +3,27 @@ use std::fs;
 use std::process;
 use std::time::{Instant};
 
+/*
+For verbose output, 
+	cargo run --features debug test.txt
+*/
+macro_rules! debugln {
+    ($($arg:tt)*) => {
+        if cfg!(feature = "debug") {
+            println!($($arg)*);
+        }
+    };
+}
+
+macro_rules! debug {
+    ($($arg:tt)*) => {
+        if cfg!(feature = "debug") {
+            print!($($arg)*);
+        }
+    };
+}
+
+
 struct Charmap {
 	map: Vec<Vec<bool>>,
 }
@@ -75,7 +96,7 @@ fn part1(map: &Charmap) -> u64 {
 				let x_size = map.size_x() - x;
 				let max_size = std::cmp::min(x_size, y_size);
 
-				// println!("check ({x}, {y})");
+				debugln!("check ({x}, {y})");
 
 				for size in 1..max_size {
 					if map.get(x+size, y) && map.get(x+size, y+size) && map.get(x, y+size) {
@@ -95,27 +116,29 @@ fn part2(map: &Charmap) -> u64 {
 	for y in 0..map.size_y() {
 		for x in 0..map.size_x() {
 			if map.get(x, y) {
-				// println!("check ({x}, {y})");
+				debugln!("# at ({x}, {y})");
 
 				for size in 1..=(map.size_y() - 1 - y) {
-					let r_min = if size > x { size - x } else { 1 };
-					let r_max = size.min(map.size_x() - 1 - x);
-					// println!("\tsize ({size})");
+					// set rotation min and max to keep squares in-bounds
+					let rot_min = if size > x { size - x } else { 1 };
+					let rot_max = size.min(map.size_x()-1-x);
 
-					for rot in r_min..=r_max {
-						// let adj = (size-rot);
+					debugln!("\tsize({size}) min={rot_min}, max={rot_max}");
 
-						let (x1, y1) = (x+rot    , y+(size-rot));
-						let (x2, y2) = (x-(size-rot)    , y+rot);
-						let (x3, y3) = (x+rot-(size-rot), y+(size-rot)+rot);
+					for rot in rot_min..=rot_max {
+						let (x1, y1) = (x+rot    	  , y+size-rot);
+						let (x2, y2) = (x-size+rot    , y+rot);
+						let (x3, y3) = (x-size+(2*rot), y+size);
+
+						debug!("\t\trot({rot}) nw=({}, {}), ne=({},{}), se=({},{}), sw=({},{})",
+									x, y, x1, y1, x2, y2, x3, y3);
 
 						if map.get(x1, y1) && map.get(x2, y2) && map.get(x3, y3) {
 							result += 1;
-							// print!("\trot {rot}: ");
-							// print!("nw=({}, {}), ne=({},{}), se=({},{}), sw=({},{})",
-							// 	x, y, x1, y1, x2, y2, x3, y3);
-							// println!(" FOUND");
+							debug!(" FOUND");
 						}
+
+						debugln!();
 					}
 				}
 			}
