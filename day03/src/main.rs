@@ -103,11 +103,11 @@ fn part2(map: &Charmap) -> u64 {
 					// println!("\tsize ({size})");
 
 					for rot in r_min..=r_max {
-						let adj = size - rot;
+						// let adj = (size-rot);
 
-						let (x1, y1) = (x+rot    , y+adj);
-						let (x2, y2) = (x-adj    , y+rot);
-						let (x3, y3) = (x+rot-adj, y+adj+rot);
+						let (x1, y1) = (x+rot    , y+(size-rot));
+						let (x2, y2) = (x-(size-rot)    , y+rot);
+						let (x3, y3) = (x+rot-(size-rot), y+(size-rot)+rot);
 
 						if map.get(x1, y1) && map.get(x2, y2) && map.get(x3, y3) {
 							result += 1;
