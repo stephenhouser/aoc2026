@@ -4,24 +4,27 @@ use std::process;
 use std::time::{Instant};
 
 struct Charmap {
-	map: Vec<Vec<char>>,
+	map: Vec<Vec<bool>>,
 }
 
 impl Charmap {	
 	fn new(filename: &str) -> Self {
-		let map: Vec<Vec<char>> = fs::read_to_string(filename)
+		let map: Vec<Vec<bool>> = fs::read_to_string(filename)
 					.expect("Expected input file to exist")
 					.lines()
-					.map(|line| line.chars().collect())
+					.map(|line| line.chars()
+									.map(|c| c == '#')
+									.collect())
 					.collect();
 
 		return Charmap { map };
 	}
 
-	fn get(&self, x: i64, y: i64) -> Option<char> {
-		let x = usize::try_from(x).ok()?;
-		let y = usize::try_from(y).ok()?;
-		return self.map.get(y)?.get(x).copied();
+	fn get(&self, x: i64, y: i64) -> bool {
+		return self.map.get(y as usize)
+					.and_then(|row| row.get(x as usize))
+					.copied()
+					.unwrap_or(false);
 	}
 
 	fn size_x(&self) -> i64 {
@@ -41,8 +44,10 @@ fn read_data(filename: &str) -> Charmap {
 fn show_map(tree_map: &Charmap) {
 	for y in 0..tree_map.size_y() {
 		for x in 0..tree_map.size_x() {
-			if let Some(c) = tree_map.get(x, y) {
-				print!("{c}");
+			if tree_map.get(x, y) {
+				print!("#");
+			} else {
+				print!(".");
 			}
 		}
 		println!();
@@ -65,7 +70,7 @@ fn part1(map: &Charmap) -> u64 {
 
 	for y in 0..map.size_y() {
 		for x in 0..map.size_x() {
-			if map.get(x, y) == Some('#') {
+			if map.get(x, y) {
 				let y_size = map.size_y() - y;
 				let x_size = map.size_x() - x;
 				let max_size = std::cmp::min(x_size, y_size);
@@ -73,10 +78,8 @@ fn part1(map: &Charmap) -> u64 {
 				// println!("check ({x}, {y})");
 
 				for size in 1..max_size {
-					if map.get(x+size, y) == Some('#')
-						&& map.get(x+size, y+size) == Some('#')
-						&& map.get(x, y+size) == Some('#') {
-							result += 1;
+					if map.get(x+size, y) && map.get(x+size, y+size) && map.get(x, y+size) {
+						result += 1;
 					}
 				}
 			}
@@ -91,37 +94,27 @@ fn part2(map: &Charmap) -> u64 {
 
 	for y in 0..map.size_y() {
 		for x in 0..map.size_x() {
-			if map.get(x, y) == Some('#') {
-				let y_size = map.size_y() - y;
-				let x_size = map.size_x() - x;
-				let max_size = std::cmp::max(x_size, y_size);
-
+			if map.get(x, y) {
 				// println!("check ({x}, {y})");
 
-				for size in 1..=max_size {
+				for size in 1..=(map.size_y() - 1 - y) {
+					let r_min = if size > x { size - x } else { 1 };
+					let r_max = size.min(map.size_x() - 1 - x);
 					// println!("\tsize ({size})");
 
-					for rot in 1..=size {
+					for rot in r_min..=r_max {
 						let adj = size - rot;
 
 						let (x1, y1) = (x+rot    , y+adj);
 						let (x2, y2) = (x-adj    , y+rot);
 						let (x3, y3) = (x+rot-adj, y+adj+rot);
 
-						// print!("\trot {rot}: ");
-						// print!("nw=({}, {}), ne=({},{}), se=({},{}), sw=({},{})",
-						// 	x, y, x1, y1, x2, y2, x3, y3);
-
-						if     map.get(x1, y1) == Some('#')		// ne
-							&& map.get(x2, y2) == Some('#')		// se
-							&& map.get(x3, y3) == Some('#') {	// sw
-								result += 1;
-								// print!("\trot {rot}: ");
-								// print!("nw=({}, {}), ne=({},{}), se=({},{}), sw=({},{})",
-								// 	x, y, x1, y1, x2, y2, x3, y3);
-								// println!(" FOUND");
-						} else {
-							// println!();
+						if map.get(x1, y1) && map.get(x2, y2) && map.get(x3, y3) {
+							result += 1;
+							// print!("\trot {rot}: ");
+							// print!("nw=({}, {}), ne=({},{}), se=({},{}), sw=({},{})",
+							// 	x, y, x1, y1, x2, y2, x3, y3);
+							// println!(" FOUND");
 						}
 					}
 				}
