@@ -19,15 +19,17 @@ impl Charmap {
 	}
 
 	fn get(&self, x: i64, y: i64) -> Option<char> {
+		let x = usize::try_from(x).ok()?;
+		let y = usize::try_from(y).ok()?;
 		return self.map.get(y)?.get(x).copied();
 	}
 
 	fn size_x(&self) -> i64 {
-		return self.map[0].len();
+		return self.map[0].len() as i64;
 	}
 
 	fn size_y(&self) -> i64 {
-		return self.map.len();
+		return self.map.len() as i64;
 	}
 }
 
@@ -84,7 +86,6 @@ fn part1(map: &Charmap) -> u64 {
 	return result;
 }
 
-// Find the three items that appear the LEAST times in the list
 fn part2(map: &Charmap) -> u64 {
 	let mut result = 0;
 
@@ -93,23 +94,34 @@ fn part2(map: &Charmap) -> u64 {
 			if map.get(x, y) == Some('#') {
 				let y_size = map.size_y() - y;
 				let x_size = map.size_x() - x;
-				let max_size = std::cmp::min(x_size, y_size);
+				let max_size = std::cmp::max(x_size, y_size);
 
-				println!("check ({x}, {y})");
+				// println!("check ({x}, {y})");
 
-				for size in 1..max_size {
-					println!("\tsize ({size})");
+				for size in 1..=max_size {
+					// println!("\tsize ({size})");
 
-					// rotations = size - 1
-					for rot in 0..size+1 {
-						print!("\trot ({rot}) ");
-						println!("ne=({},{}), se=({},{}), sw=({},{})",
-							x+size, y+rot, x+size-rot, y+size, x-rot, y+size-rot );
+					for rot in 1..=size {
+						let adj = size - rot;
 
-						if map.get(x+size, y+rot) == Some('#')		// ne
-							&& map.get(x+size-rot, y+size) == Some('#')		// se
-							&& map.get(x-rot, y+size-rot) == Some('#') {		// sw
+						let (x1, y1) = (x+rot    , y+adj);
+						let (x2, y2) = (x-adj    , y+rot);
+						let (x3, y3) = (x+rot-adj, y+adj+rot);
+
+						// print!("\trot {rot}: ");
+						// print!("nw=({}, {}), ne=({},{}), se=({},{}), sw=({},{})",
+						// 	x, y, x1, y1, x2, y2, x3, y3);
+
+						if     map.get(x1, y1) == Some('#')		// ne
+							&& map.get(x2, y2) == Some('#')		// se
+							&& map.get(x3, y3) == Some('#') {	// sw
 								result += 1;
+								// print!("\trot {rot}: ");
+								// print!("nw=({}, {}), ne=({},{}), se=({},{}), sw=({},{})",
+								// 	x, y, x1, y1, x2, y2, x3, y3);
+								// println!(" FOUND");
+						} else {
+							// println!();
 						}
 					}
 				}
