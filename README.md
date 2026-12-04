@@ -5,7 +5,7 @@
 | 1  | ⭐ | 🌟 | [Day 1: Dusty Shed](https://adventofcode.com/2026/day/1) |
 | 2  | ⭐ | 🌟 | [Day 2: Fulminating Farmland](https://adventofcode.com/2026/day/2) |
 | 3  | ⭐ | 🌟 | [Day 3: Foggy Forest](https://adventofcode.com/2026/day/3) |
-| 4  | ⭐ | 🌟 | [Day 4: ](https://adventofcode.com/2026/day/4) |
+| 4  | ⭐ | 🌟 | [Day 4: Perilous Pier](https://adventofcode.com/2026/day/4) |
 | 5  | ⭐ | 🌟 | [Day 5: ](https://adventofcode.com/2026/day/5) |
 | 6  | ⭐ | 🌟 | [Day 6: ](https://adventofcode.com/2026/day/6) |
 | 7  | ⭐ | 🌟 | [Day 7: ](https://adventofcode.com/2026/day/7) |
