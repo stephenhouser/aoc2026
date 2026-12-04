@@ -76,23 +76,36 @@ fn is_valid(codes: &Vec<&str>) -> bool {
 		return true;
 	}
 
-	let mut master: Vec<char> = codes[0].chars().collect();
-
-	debug!("\t");
-	// for each of the passes codes, check it is possible with master
-	for code in codes {
-		debug!("{code} ");
-
-		for (i, c) in code.chars().enumerate() {
-			if c != '?' {
-				if master[i] == '?' {
-					master[i] = c;
-				} else if master[i] != c {
+	let dont_care = b'?';
+	for i in 0..codes[0].len() {
+		let mut master = dont_care;
+		for code in codes {
+			// get char, continue if we ran out at end
+			let Some(&c) = code.as_bytes().get(i) else {continue};
+			if c != dont_care {
+				if master == dont_care {
+					master = c;
+				} else if c != master {
 					return false;
-				}				
+				}					
 			}
 		}
 	}
+
+	// let mut master: Vec<char> = codes[0].chars().collect();
+
+	// // for each of the passes codes, check it is possible with master
+	// for code in codes {
+	// 	for (i, c) in code.chars().enumerate() {
+	// 		if c != '?' {
+	// 			if master[i] == '?' {
+	// 				master[i] = c;
+	// 			} else if master[i] != c {
+	// 				return false;
+	// 			}				
+	// 		}
+	// 	}
+	// }
 	
 	return true;
 }
