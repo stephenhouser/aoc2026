@@ -36,33 +36,7 @@ fn read_data(filename: &str) -> Vec<String> {
 
 /* valid code words = r, o, y, g, b, v  (6) */
 
-/* find the minimial length code, reducing repeating patterns 
-	rgbrgbrgb -> rgb
-
-	shortest repeating string
-*/
-fn shortest_repeat(code: &str) -> &str {
-	// try all length sub strings that are multiples
-	for len in 1..=code.len() {
-		let chunk = &code[..len];
-
-		let repeats = code.len() / len + 1;
-		let built = chunk.repeat(repeats);
-
-		debugln!("\tchunk={chunk}, built={built}, len={len}");
-
-		if built.starts_with(code) {
-			debugln!("\treturn {chunk}");
-			return chunk;
-		}
-	}
-
-	debugln!("\treturn {code} UNCHANGED");
-	return code;
-}
-
 /*
-
 	?rv
 		.	one char split
 		r
@@ -90,30 +64,24 @@ fn shortest_repeat(code: &str) -> &str {
 		o..	try 3 char split, no conflict
 		v..
 		.y.
-	
-	
-
 */
 
-// are these codes possible
+/* Return true if the codes are compatible with each other, false otherwise.
+ *
+ * Do the operations in each position either match or there is a don't care
+ * in that position.
+ */
 fn is_valid(codes: &Vec<&str>) -> bool {
 	if codes.is_empty() {
 		return true;
 	}
 
-	// keep track of 
 	let mut master: Vec<char> = codes[0].chars().collect();
 
-	let c = codes[0].clone();
-	print!("\t");
+	debug!("\t");
 	// for each of the passes codes, check it is possible with master
 	for code in codes {
-		// pad code to be same length as first code
-		// let mut fcode = code.clone();
-		// if fcode.len() < master.len() {
-		// 	fcode.push_str(&"?".repeat(master.len()-fcode.len()));
-		// }
-		print!("{code} ");
+		debug!("{code} ");
 
 		for (i, c) in code.chars().enumerate() {
 			if c != '?' {
@@ -129,71 +97,45 @@ fn is_valid(codes: &Vec<&str>) -> bool {
 	return true;
 }
 
-fn codetest(pattern: &str) -> usize {
-	for n in 1..=pattern.len() {
-		println!("{pattern} chunk={n}");
+/* Return the size of the smallest valid code. */
+fn smallest_code(pattern: &str) -> u64 {
+	// iterate through all possible code sizes,
+	// smallest to largest, return on solution
+	for n in 1..=pattern.len() as u64 {
+		// break pattern into chunks of size n
 		let parts: Vec<&str> = pattern
 			.as_bytes()
-			.chunks(n)
+			.chunks(n as usize)
 			.map(|c| std::str::from_utf8(c).unwrap())
 			.collect();
 
-		let valid = is_valid(&parts);
-		println!(" : {valid}");
-		if valid {
-			return n;
+		// if the chunks are compatible, we found our solution.
+		if is_valid(&parts) {
+				return n;
 		}
 	}
 
-	return pattern.len();
+	// no solution
+	return 0;
 }
 
-
-// brute force
-fn shortest(pattern: &str) -> usize {
-	let operations = vec!["r", "o", "y", "g", "b", "v"];
-
-	if !pattern.contains('?') {
-		return shortest_repeat(pattern).len();
-	}
-
-	let mut min = pattern.len();
-	for op in operations {
-		let code = pattern.replacen('?', &op, 1);
-		let len = shortest(code.as_str());
-		if len < min {
-			min = len;
-		}
-	}
-
-	return min;
-}
-
-// 7931 - brute force
-// 18209 too high
 fn part1(barcodes: &Vec<String>) -> u64 {
-	let mut result = 0;
-
-	for code in barcodes {
-		let len = codetest(code.as_str());
-		// let len = shortest(code.as_str());
-		debugln!("{code} -> {len}");
-
-		result += len as u64;
-	}
-
-	return result;
+	// compute the sum of the shortest possible solutions.
+	return barcodes.iter()
+		.map(|code| smallest_code(code.as_str()))
+		.sum();
 }
 
 fn part2(barcodes: &Vec<String>) -> u64 {
+	// merge the code lines into a single code
 	let code = barcodes.iter()
 				.fold(String::new(), |mut acc, s| {
 					acc.push_str(s);
 					return acc;
 				});
-	let result = codetest(code.as_str()) as u64;
 
-	return result;
+	// return the length of the shortest possible solution.
+	return smallest_code(code.as_str()) as u64;
 }
 
 fn main() {
