@@ -61,6 +61,94 @@ fn shortest_repeat(code: &str) -> &str {
 	return code;
 }
 
+/*
+
+	?rv
+		.	one char split
+		r
+		v
+
+		.r
+		v.	two char split, no conflict try replacements
+
+			rr, or, yr, gr, br, vr
+
+		- two known chars, one unknown
+
+		try all existing chars
+		
+	o??v???y
+
+		3 known chars
+
+	o..v...y	
+		o.	try 2 char split
+		.v
+		..
+		.y
+
+		o..	try 3 char split, no conflict
+		v..
+		.y.
+	
+	
+
+*/
+
+// are these codes possible
+fn is_valid(codes: &Vec<&str>) -> bool {
+	if codes.is_empty() {
+		return true;
+	}
+
+	// keep track of 
+	let mut master: Vec<char> = codes[0].chars().collect();
+
+	let c = codes[0].clone();
+	print!("\t");
+	// for each of the passes codes, check it is possible with master
+	for code in codes {
+		// pad code to be same length as first code
+		// let mut fcode = code.clone();
+		// if fcode.len() < master.len() {
+		// 	fcode.push_str(&"?".repeat(master.len()-fcode.len()));
+		// }
+		print!("{code} ");
+
+		for (i, c) in code.chars().enumerate() {
+			if c != '?' {
+				if master[i] == '?' {
+					master[i] = c;
+				} else if master[i] != c {
+					return false;
+				}				
+			}
+		}
+	}
+	
+	return true;
+}
+
+fn codetest(pattern: &str) -> usize {
+	for n in 1..=pattern.len() {
+		println!("{pattern} chunk={n}");
+		let parts: Vec<&str> = pattern
+			.as_bytes()
+			.chunks(n)
+			.map(|c| std::str::from_utf8(c).unwrap())
+			.collect();
+
+		let valid = is_valid(&parts);
+		println!(" : {valid}");
+		if valid {
+			return n;
+		}
+	}
+
+	return pattern.len();
+}
+
+
 // brute force
 fn shortest(pattern: &str) -> usize {
 	let operations = vec!["r", "o", "y", "g", "b", "v"];
@@ -87,7 +175,8 @@ fn part1(barcodes: &Vec<String>) -> u64 {
 	let mut result = 0;
 
 	for code in barcodes {
-		let len = shortest(code.as_str());
+		let len = codetest(code.as_str());
+		// let len = shortest(code.as_str());
 		debugln!("{code} -> {len}");
 
 		result += len as u64;
@@ -97,11 +186,12 @@ fn part1(barcodes: &Vec<String>) -> u64 {
 }
 
 fn part2(barcodes: &Vec<String>) -> u64 {
-	let mut result = 0;
-
-	for barcode in barcodes {
-		result += barcode.len() as u64;
-	}
+	let code = barcodes.iter()
+				.fold(String::new(), |mut acc, s| {
+					acc.push_str(s);
+					return acc;
+				});
+	let result = codetest(code.as_str()) as u64;
 
 	return result;
 }
