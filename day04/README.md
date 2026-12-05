@@ -1,4 +1,4 @@
-# Day 1: Perilous Pier
+# Day 4: Perilous Pier
 
 ## Part 1
 

@@ -1,4 +1,4 @@
-# Day 1:  Dusty Shed
+# Day 1: Dusty Shed
 
 ## Part 1
 

@@ -1,4 +1,4 @@
-# Day 1: Foggy Forest
+# Day 3: Foggy Forest
 
 ## Part 1
 
