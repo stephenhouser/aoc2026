@@ -78,82 +78,61 @@ fn button_functions(buttons: &[String]) -> Vec<Operation> {
 		.collect();
 }
 
-/* Depth first search of tree of all possible combinations of operations. 
- * Collect all possible sums in the sums hashset.
+/* Return set of all numbers that can be produced with
+ * button_functions. (Breadth first search)
  */
-fn dfs(a: u64, depth: u64, operations: &Vec<Operation>, sums: &mut HashSet<u64>) {
-	sums.insert(a);
-
-	if depth == 0 {
-		return;
-	}
-
-	for op in operations {
-		let b = op(a);
-		if b != a {
-			dfs(b, depth-1, operations, sums);
-		}
-	}
-}
-
-fn bfs(start: u64, depth: u64, operations: &[Operation]) -> HashSet<u64> {
-	let mut results = HashSet::new();
+fn bfs(start: u64, max_depth: u64, button_functions: &[Operation]) -> HashSet<u64> {
 	let mut seen = HashSet::new();
 	let mut queue = VecDeque::new();
 
+	// prime the queue
 	queue.push_back((start, 0));
 	seen.insert(start);
 
-	while let Some((a, d)) = queue.pop_front() {
-		if d == depth {
+	while let Some((acc, depth)) = queue.pop_front() {
+		if depth == max_depth {
 			continue; 	// at max depth
 		}
 
-		for op in operations {
-			let next = op(a);
-			results.insert(next);
-	
+		// add result for each button function
+		for button_fn in button_functions {
+			let next = button_fn(acc);
+
+			// once we have seen a number, we have seem all it's
+			// permutations from that point onward. No need to recalculate.
 			if seen.insert(next) {
-				queue.push_back((next, d + 1));
+				queue.push_back((next, depth + 1));
 			}
 		}	
 	}
 
-	return results;
+	return seen;
 }
 
-
-
+/* Return number of numbers that can be generated with
+ * 3 or less button presses 
+ */
 fn part1(programs: &Vec<Vec<String>>) -> u64 {
 	return programs.iter()
 		.map(|p| {
-			let operations = button_functions(p);
-			return bfs(0, 3, &operations).iter().sum::<u64>();
+			bfs(0, 3, &button_functions(p))
+				.iter()
+				.sum::<u64>()
 		})
 		.sum();
-	// return programs.iter()
-	// 	.map(|p| {
-	// 		let operations = button_functions(p);
-	// 		let mut results = HashSet::new();
-	// 		bfs(0, 3, &operations, &mut results);
-	// 		return results.iter().sum::<u64>();
-	// 	})
-	// 	.sum();
 }
 
+/* Return number of numbers that can be generated with 
+ * any number of button presses 
+ */
 fn part2(programs: &Vec<Vec<String>>) -> u64 {
-	// println!("\nPART 2\n");
-	// return programs.iter()
-	// 		.map(|p| combinations(p, p.len()))
-	// 		.sum();
-
 	return programs.iter()
 		.map(|p| {
-			let operations = button_functions(p);
-			return bfs(0, 16, &operations).iter().sum::<u64>();
+			bfs(0, 20, &button_functions(p))
+				.iter()
+				.sum::<u64>()
 		})
 		.sum();
-
 }
 
 fn main() {
@@ -165,15 +144,15 @@ fn main() {
 
 	let start = Instant::now();
 
-	let masses = read_data(&args[1]);
+	let data = read_data(&args[1]);
 	println!("          parse ({:9.9} ns)", Instant::now().duration_since(start).as_nanos());
 
 	let p1_start = Instant::now();
-	let p1 = part1(&masses);
+	let p1 = part1(&data);
 	println!("{p1:>15} ({:9.9} ns)", Instant::now().duration_since(p1_start).as_nanos());
 
 	let p2_start = Instant::now();
-	let p2 = part2(&masses);
+	let p2 = part2(&data);
 
 	println!("{p2:>15} ({:9.9} ns)", Instant::now().duration_since(p2_start).as_nanos());
 	println!("          total ({:9.9} ns)", Instant::now().duration_since(start).as_nanos());
