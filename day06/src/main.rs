@@ -181,90 +181,71 @@ fn part1(graph: &Graph) -> u64 {
 					.unwrap() as u64;
 }
 
-fn part2(graph: &Graph) -> u64 {
+// Position of `target` in the matrix as (row, col).
+fn find_map(map: &[Vec<u64>], target: u64) -> (i64, i64) {
+	return map.iter().enumerate().find_map(|(r, row)| {
+    	row.iter()
+            .position(|&id| id == target)
+            .map(|c| (r as i64, c as i64))
+    	})
+		.unwrap();
+}
 
-	// let test = vec![(1, 11, 20), (2, 10, 22), (3, 12, 20)];
-	// let test_n = 7; // (7, 12, 22);
-	let test = vec![(1, 47, 30), (2, 29, 59), (3, 56, 35)];
-	let test_n = 2026; // (2026, )
+// All 8 orientations: each corner paired with each of its two adjacent corners.
+fn orientations(corners: &[u64], distances: &HashMap<u64, HashMap<u64, u64>>) -> Vec<(u64, u64)> {
+    let mut pairs = Vec::new();
+    for &a in corners {
+        let mut others: Vec<u64> = corners.iter().copied().filter(|&c| c != a).collect();
+        others.sort_by_key(|c| distances[&a][c]);   // two nearest are adjacent, last is diagonal
+        pairs.push((a, others[0]));
+        pairs.push((a, others[1]));
+    }
+    
+	return pairs;
+}
 
-	let corners = graph.get_corners();
-	let distances: HashMap<u64, HashMap<u64, u64>> =
-			corners.iter()
-					.map(|&c| (c, bfs(c, graph)))
-					.collect();
+// Find where `target` sits, given known (id, row, col) positions of other nodes.
+fn find_graph(graph: &Graph, test_points: &[(u64, i64, i64)], target: u64) -> (i64, i64) {
+    let corners = graph.get_corners();
+    let distances: HashMap<u64, HashMap<u64, u64>> =
+        corners.iter().map(|&c| (c, bfs(c, graph))).collect();
 
-	let mut pairs = Vec::new();
-	for i in 0..corners.len() {
-		for j in 0..corners.len() {
-			if i != j {
-				let distance = distances[&corners[i]][&corners[j]];
-				pairs.push((corners[i], corners[j], distance))
-			}
-		}
-	}
+    let (id0, r0, c0) = test_points[0];
 
-	// find adjacent corners and this all orientations
-	let diag = pairs.iter().map(|&(_, _, d)| d).max().unwrap();
-	let adjacent: Vec<(u64, u64)> = pairs
-		.iter()
-		.filter(|&&(_, _, d)| d < diag)
-		.map(|&(a, b, _)| (a, b))
-		.collect();
+    for (tl, tr) in orientations(&corners, &distances) {
+        let map = graph.to_matrix(tl, &distances[&tl], tr, &distances[&tr]);
 
-	// for each orientation...
-	for &(tl, tr) in &adjacent {
-		// println!("corner pairs {:?}", adjacent);
-		let map = graph.to_matrix(tl, &distances[&tl], tr, &distances[&tr]);
+        // shift from map coords to known coords, anchored on the first known point
+        let (r, c) = find_map(&map, id0);
+        let off = (r0 - r, c0 - c);
 
-		let first = test[0];
-		let second = test[1];
-		let third = test[2];
+        // right orientation if every known point lands where expected
+        let fits = test_points
+            .iter()
+            .all(|&(id, kr, kc)| find_map(&map, id) == (kr - off.0, kc - off.1));
 
-		let check1 = (first.1 as i64 - second.1 as i64, first.2 as i64 - second.2 as i64);
-		let check2 = (first.1 as i64 - third.1 as i64, first.2 as i64 - third.2 as i64);
+        if fits {
+            let (r, c) = find_map(&map, target);
+            return (r + off.0, c + off.1);
+        }
+    }
 
-		let a = map.iter().enumerate().find_map(|(y, row)| {
-			row.iter().position(|&id| id == first.0).map(|x| (y, x))
-		}).unwrap();
-		// print!("\ta={:?}", a);
+    return (0, 0);
+}
 
-		let b = map.iter().enumerate().find_map(|(y, row)| {
-			row.iter().position(|&id| id == second.0).map(|x| (y, x))
-		}).unwrap();
-		// print!("\tb={:?}", b);
+fn part2(graph: &Graph) -> String {
+	let test = if graph.nodes.len() <= 10 {
+		// test input
+		[(1, 11, 20), (2, 10, 22), (3, 12, 20)]
+	} else {
+		// live input
+		[(1, 47, 30), (2, 29, 59), (3, 56, 35)]
+	};
 
-		let c = map.iter().enumerate().find_map(|(y, row)| {
-			row.iter().position(|&id| id == third.0).map(|x| (y, x))
-		}).unwrap();
-		// print!("\tc={:?}", c);
+	let goal = if graph.nodes.len() <= 10 { 7 } else { 2026 };
 
-		let ab = (a.0 as i64 - b.0 as i64, a.1 as i64 - b.1 as i64);
-		let ac = (a.0 as i64 - c.0 as i64, a.1 as i64 - c.1 as i64);
-
-
-		if ab == check1 && ac == check2{
-			// for row in &map {
-			// 	println!("{:?}", row);
-			// }
-
-			let goal = map.iter().enumerate().find_map(|(y, row)| {
-				row.iter().position(|&id| id == test_n).map(|x| (y, x))
-			}).unwrap();
-	
-			let off = (first.1 as i64 - a.0 as i64, first.2 as i64 - a.1 as i64);
-			let fin = (goal.0 as i64 + off.0, goal.1 as i64 + off.1);
-			// println!("\ta={:?} goal={:?} : first={:?} + {:?} => {:?}", a, goal, first, off, fin);
-
-			println!("{},{}", fin.0, fin.1);
-		}
-	}
-
-
-	// let map = graph.to_matrix();
-	// println!("{:?}", map);
-
-	return graph.nodes.len() as u64;
+	let (r, c) = find_graph(graph, &test, goal);
+	return format!("{r},{c}");
 }
 
 fn main() {
