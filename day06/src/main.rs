@@ -205,12 +205,12 @@ fn orientations(corners: &[u64], distances: &HashMap<u64, HashMap<u64, u64>>) ->
 }
 
 // Find where `target` sits, given known (id, row, col) positions of other nodes.
-fn find_graph(graph: &Graph, test_points: &[(u64, i64, i64)], target: u64) -> (i64, i64) {
+fn find_goal(graph: &Graph, landmarks: &[(u64, i64, i64)], target: u64) -> (i64, i64) {
     let corners = graph.get_corners();
     let distances: HashMap<u64, HashMap<u64, u64>> =
         corners.iter().map(|&c| (c, bfs(c, graph))).collect();
 
-    let (id0, r0, c0) = test_points[0];
+    let (id0, r0, c0) = landmarks[0];
 
     for (tl, tr) in orientations(&corners, &distances) {
         let map = graph.to_matrix(tl, &distances[&tl], tr, &distances[&tr]);
@@ -220,7 +220,7 @@ fn find_graph(graph: &Graph, test_points: &[(u64, i64, i64)], target: u64) -> (i
         let off = (r0 - r, c0 - c);
 
         // right orientation if every known point lands where expected
-        let fits = test_points
+        let fits = landmarks
             .iter()
             .all(|&(id, kr, kc)| find_map(&map, id) == (kr - off.0, kc - off.1));
 
@@ -234,7 +234,7 @@ fn find_graph(graph: &Graph, test_points: &[(u64, i64, i64)], target: u64) -> (i
 }
 
 fn part2(graph: &Graph) -> String {
-	let test = if graph.nodes.len() <= 10 {
+	let landmarks = if graph.nodes.len() <= 10 {
 		// test input
 		[(1, 11, 20), (2, 10, 22), (3, 12, 20)]
 	} else {
@@ -244,7 +244,7 @@ fn part2(graph: &Graph) -> String {
 
 	let goal = if graph.nodes.len() <= 10 { 7 } else { 2026 };
 
-	let (r, c) = find_graph(graph, &test, goal);
+	let (r, c) = find_goal(graph, &landmarks, goal);
 	return format!("{r},{c}");
 }
 
