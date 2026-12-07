@@ -1,4 +1,4 @@
-# Day 5: Obscured Airfield
+# Day 6: Obscured Airfield
 
 ## Part 1
 

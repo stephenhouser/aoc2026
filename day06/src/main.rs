@@ -95,10 +95,6 @@ impl Graph {
 
 	fn to_matrix(&self, _top_left: u64 , tl_distances: &HashMap<u64, u64>,
 						top_right: u64, tr_distances: &HashMap<u64, u64>) -> Vec<Vec<u64>> {
-
-		// let tl_distances = bfs(top_left, self);
-		// let tr_distances = bfs(top_right, self);
-
 		let width = tl_distances[&top_right];
 		let height = *tl_distances.values().max().unwrap() - width;
 		
