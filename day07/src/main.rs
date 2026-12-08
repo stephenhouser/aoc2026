@@ -45,9 +45,12 @@ trait Rule: fmt::Display {
 	fn resolve(&self, points: &mut Points, rules: &Rules) -> Option<Point>;
 }
 
-type Rules = HashMap<String, Box<dyn Rule>>;
+type Rules = Vec<Box<dyn Rule>>;
 type Points = HashMap<String, Point>;
 
+fn find_rule<'a>(name: &str, rules: &'a Rules) -> Option<&'a Box<dyn Rule>> {
+    rules.iter().find(|r| r.name() == name)
+}
 
 #[derive(Debug, Clone)]
 struct AbsoluteRule {
@@ -135,7 +138,7 @@ impl Rule for RelativeRule {
 		let p1 = points
 			.get(&self.p1_name)
 			.copied()
-			.or_else(|| rules.get(&self.p1_name)?.resolve(points, rules))?;
+			.or_else(|| find_rule(&self.p1_name, rules)?.resolve(points, rules))?;
 
 		let value = Point {x: p1.x + self.distance.x, y: p1.y + self.distance.y};
 		points.insert(self.name.clone(), value);
@@ -186,12 +189,12 @@ impl Rule for BetweenRule {
 		let p1 = points
 			.get(&self.p1_name)
 			.copied()
-			.or_else(|| rules.get(&self.p1_name)?.resolve(points, rules))?;
+			.or_else(|| find_rule(&self.p1_name, rules)?.resolve(points, rules))?;
 
 		let p2 = points
 			.get(&self.p2_name)
 			.copied()
-			.or_else(|| rules.get(&self.p2_name)?.resolve(points, rules))?;
+			.or_else(|| find_rule(&self.p2_name, rules)?.resolve(points, rules))?;
 
 		let value = Point {x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2};
 		points.insert(self.name.clone(), value);
@@ -215,23 +218,20 @@ fn parse_rule(line: &str) -> Option<Box<dyn Rule>> {
 }
 
 fn read_data(filename: &str) -> Rules {
-	let rules: Rules = fs::read_to_string(filename)
-		.expect("Expected input file to exist")
-		.lines()
-		.filter_map(parse_rule)
-		.map(|r| (r.name().to_string(), r))
-		.collect();
-
-	return rules;
+	return fs::read_to_string(filename)
+			.expect("Expected input file to exist")
+			.lines()
+			.filter_map(parse_rule)
+			.collect();
 }
 
 fn part1(rules: &Rules) -> String {
 	let mut points = Points::new();
 
-	let shovel = rules.get("SHOVEL")
-			.expect("No Solution")
-			.resolve(&mut points, &rules)
-			.unwrap();
+	let shovel = find_rule("SHOVEL", rules)
+				    .expect("Rule SHOVEL not found.")
+    				.resolve(&mut points, rules)
+    				.expect("Cannot resolve SHOVEL.");
 
 	return format!("{}", shovel);
 }
@@ -239,13 +239,12 @@ fn part1(rules: &Rules) -> String {
 fn part2(rules: &Rules) -> String {
 	let mut points = Points::new();
 
-	let treasure = rules.get("X")
-			.expect("No Solution")
-			.resolve(&mut points, &rules)
-			.unwrap();
+	let shovel = find_rule("X", rules)
+				    .expect("Rule X not found.")
+    				.resolve(&mut points, rules)
+    				.expect("Cannot resolve X.");
 
-
-	return format!("{}", treasure);
+	return format!("{}", shovel);
 }
 
 fn main() {
