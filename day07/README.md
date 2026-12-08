@@ -10,3 +10,5 @@ still get to a solution.
 
 Tried making inverse rules, just generates loops. Looks like a system
 of linear equations. For 2025 Day 10, I used z3 inside C++.
+
+Broke down and using z3 again.

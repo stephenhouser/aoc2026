@@ -4,6 +4,7 @@ use std::process;
 use std::time::{Instant};
 use std::fmt;
 use std::collections::{HashMap};
+use z3::{Solver, SatResult, ast::Int};
 
 /*
 For verbose output, 
@@ -27,6 +28,19 @@ macro_rules! debug {
     };
 }
 
+type Vars = HashMap<String, usize>;   // name -> matrix column
+#[derive(Debug)]
+struct Equation {
+	terms: Vec<(usize, i64)>,   // (column, coefficient)
+	rhs: Point,                 // x and y right-hand sides
+}
+
+fn var(vars: &mut Vars, name: &str) -> usize {
+	let next = vars.len();
+	*vars.entry(name.to_string()).or_insert(next)
+}
+
+
 #[derive(Debug, Clone, Copy, PartialEq, Hash)]
 struct Point {
 	x: i64,
@@ -43,6 +57,7 @@ impl fmt::Display for Point {
 trait Rule: fmt::Display {
 	fn name(&self) -> &str;
 	fn resolve(&self, points: &mut Points, rules: &Rules) -> Option<Point>;
+	fn equation(&self, vars: &mut Vars) -> Equation;
 }
 
 type Rules = Vec<Box<dyn Rule>>;
@@ -51,6 +66,7 @@ type Points = HashMap<String, Point>;
 fn find_rule<'a>(name: &str, rules: &'a Rules) -> Option<&'a Box<dyn Rule>> {
     rules.iter().find(|r| r.name() == name)
 }
+
 
 #[derive(Debug, Clone)]
 struct AbsoluteRule {
@@ -89,6 +105,14 @@ impl Rule for AbsoluteRule {
 
 		points.insert(self.name.clone(), self.p);
 		return Some(self.p);
+	}
+
+	// N is at C => 1·N = C
+	fn equation(&self, vars: &mut Vars) -> Equation {
+		Equation {
+			terms: vec![(var(vars, &self.name), 1)],
+			rhs: self.p,
+		}
 	}
 }
 
@@ -143,6 +167,14 @@ impl Rule for RelativeRule {
 		let value = Point {x: p1.x + self.distance.x, y: p1.y + self.distance.y};
 		points.insert(self.name.clone(), value);
 		return Some(value);
+	}
+
+	// N is d from P => 1·N − 1·P = d
+	fn equation(&self, vars: &mut Vars) -> Equation {
+		Equation {
+			terms: vec![(var(vars, &self.name), 1), (var(vars, &self.p1_name), -1)],
+			rhs: self.distance,
+		}
 	}
 }
 
@@ -200,6 +232,18 @@ impl Rule for BetweenRule {
 		points.insert(self.name.clone(), value);
 		return Some(value);
 	}
+
+	// N is between A and B => 2·N − 1·A − 1·B = 0
+	fn equation(&self, vars: &mut Vars) -> Equation {
+		Equation {
+			terms: vec![
+				(var(vars, &self.name), 2),
+				(var(vars, &self.p1_name), -1),
+				(var(vars, &self.p2_name), -1),
+			],
+			rhs: Point { x: 0, y: 0 },
+		}
+	}
 }
 
 impl fmt::Display for BetweenRule {
@@ -229,22 +273,50 @@ fn part1(rules: &Rules) -> String {
 	let mut points = Points::new();
 
 	let shovel = find_rule("SHOVEL", rules)
-				    .expect("Rule SHOVEL not found.")
+					.expect("Rule SHOVEL not found.")
     				.resolve(&mut points, rules)
     				.expect("Cannot resolve SHOVEL.");
 
 	return format!("{}", shovel);
 }
 
+fn solve_z3(eqs: &[Equation], vars: &Vars, target: usize, rhs: impl Fn(&Point) -> i64) -> Option<i64> {
+	let solver = Solver::new();
+
+	// one z3 Int per variable column
+	let z: Vec<Int> = (0..vars.len()).map(|i| Int::new_const(format!("v{i}"))).collect();
+
+	// Σ coeff·var = rhs
+	for e in eqs {
+		let lhs = e.terms.iter()
+			.map(|&(c, a)| &z[c] * a)
+			.reduce(|acc, t| acc + t)?;
+		solver.assert(lhs.eq(rhs(&e.rhs)));
+	}
+
+	if solver.check() != SatResult::Sat { return None; }   // Unsat => rules conflict
+	let value = solver.get_model()?.eval(&z[target], true)?.as_i64()?;
+
+	// z3 returns *a* solution; make sure X can't be anything else
+	solver.assert(z[target].ne(value));
+	(solver.check() == SatResult::Unsat).then_some(value)
+}
+
 fn part2(rules: &Rules) -> String {
-	let mut points = Points::new();
+	// let mut points = Points::new();
+	let mut vars = Vars::new();
 
-	let shovel = find_rule("X", rules)
-				    .expect("Rule X not found.")
-    				.resolve(&mut points, rules)
-    				.expect("Cannot resolve X.");
+	// create equations for all the rules...
+	let equations: Vec<Equation> = rules.iter()
+										.map(|r| r.equation(&mut vars))
+										.collect();
 
-	return format!("{}", shovel);
+	let x = solve_z3(&equations, &vars, vars["X"], |p| p.x)
+				.expect("X.x undetermined");
+	let y = solve_z3(&equations, &vars, vars["X"], |p| p.y)
+				.expect("X.y undetermined");
+
+	return format!("({x},{y})");
 }
 
 fn main() {
