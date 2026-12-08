@@ -1,0 +1,4 @@
+[alias]
+verbose = "run --features debug sample.txt"
+sample = "run sample.txt"
+live = "run input.txt"
