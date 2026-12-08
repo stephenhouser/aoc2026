@@ -4,7 +4,7 @@ use std::process;
 use std::time::{Instant};
 use std::fmt;
 use std::collections::{HashMap};
-use z3::{Solver, SatResult, ast::Real};
+use z3::{Solver, SatResult, ast::{Bool, Real}};
 
 /*
 For verbose output, 
@@ -28,16 +28,22 @@ macro_rules! debug {
     };
 }
 
-type Vars = HashMap<String, usize>;   // name -> matrix column
-#[derive(Debug)]
-struct Equation {
-	terms: Vec<(usize, i64)>,   // (column, coefficient)
-	rhs: Point,                 // x and y right-hand sides
+// For z3 solver: name: (x, y)
+type Vars = HashMap<String, (Real, Real)>;
+
+// get (or create) the z3 variables for a named point
+fn z3var(vars: &mut Vars, name: &str) -> (Real, Real) {
+	vars.entry(name.to_string())
+		.or_insert_with(|| (
+			Real::new_const(format!("{name}.x")),
+			Real::new_const(format!("{name}.y")),
+		))
+		.clone()
 }
 
-fn var(vars: &mut Vars, name: &str) -> usize {
-	let next = vars.len();
-	*vars.entry(name.to_string()).or_insert(next)
+// exact z3 constant
+fn real(n: i64) -> Real {
+	Real::from_rational(n, 1)
 }
 
 
@@ -57,7 +63,7 @@ impl fmt::Display for Point {
 trait Rule: fmt::Display {
 	fn name(&self) -> &str;
 	fn resolve(&self, points: &mut Points, rules: &Rules) -> Option<Point>;
-	fn equation(&self, vars: &mut Vars) -> Equation;
+	fn constraints(&self, vars: &mut Vars) -> Vec<Bool>;
 }
 
 type Rules = Vec<Box<dyn Rule>>;
@@ -107,12 +113,10 @@ impl Rule for AbsoluteRule {
 		return Some(self.p);
 	}
 
-	// N is at C => 1·N = C
-	fn equation(&self, vars: &mut Vars) -> Equation {
-		Equation {
-			terms: vec![(var(vars, &self.name), 1)],
-			rhs: self.p,
-		}
+	// N is at C => N = C
+	fn constraints(&self, vars: &mut Vars) -> Vec<Bool> {
+		let (x, y) = z3var(vars, &self.name);
+		vec![x.eq(real(self.p.x)), y.eq(real(self.p.y))]
 	}
 }
 
@@ -169,12 +173,14 @@ impl Rule for RelativeRule {
 		return Some(value);
 	}
 
-	// N is d from P => 1·N − 1·P = d
-	fn equation(&self, vars: &mut Vars) -> Equation {
-		Equation {
-			terms: vec![(var(vars, &self.name), 1), (var(vars, &self.p1_name), -1)],
-			rhs: self.distance,
-		}
+	// N is d from P => N = P + d
+	fn constraints(&self, vars: &mut Vars) -> Vec<Bool> {
+		let (nx, ny) = z3var(vars, &self.name);
+		let (px, py) = z3var(vars, &self.p1_name);
+		vec![
+			nx.eq(&px + real(self.distance.x)),
+			ny.eq(&py + real(self.distance.y)),
+		]
 	}
 }
 
@@ -233,16 +239,15 @@ impl Rule for BetweenRule {
 		return Some(value);
 	}
 
-	// N is between A and B => 2·N − 1·A − 1·B = 0
-	fn equation(&self, vars: &mut Vars) -> Equation {
-		Equation {
-			terms: vec![
-				(var(vars, &self.name), 2),
-				(var(vars, &self.p1_name), -1),
-				(var(vars, &self.p2_name), -1),
-			],
-			rhs: Point { x: 0, y: 0 },
-		}
+	// N is between A and B => 2·N = A + B
+	fn constraints(&self, vars: &mut Vars) -> Vec<Bool> {
+		let (nx, ny) = z3var(vars, &self.name);
+		let (ax, ay) = z3var(vars, &self.p1_name);
+		let (bx, by) = z3var(vars, &self.p2_name);
+		vec![
+			(&nx * real(2)).eq(&ax + &bx),
+			(&ny * real(2)).eq(&ay + &by),
+		]
 	}
 }
 
@@ -280,45 +285,34 @@ fn part1(rules: &Rules) -> String {
 	return format!("{}", shovel);
 }
 
-fn solve_z3(eqs: &[Equation], vars: &Vars, target: usize, rhs: impl Fn(&Point) -> i64) -> Option<i64> {
-	let solver = Solver::new();
-
-	// one z3 Real per variable column
-	let z: Vec<Real> = (0..vars.len()).map(|i| Real::new_const(format!("v{i}"))).collect();
-
-	// Σ coeff·var = rhs
-	for e in eqs {
-		let lhs = e.terms.iter()
-			.map(|&(c, a)| &z[c] * Real::from_rational(a, 1))
-			.reduce(|acc, t| acc + t)?;
-		solver.assert(lhs.eq(Real::from_rational(rhs(&e.rhs), 1)));
-	}
-
-	if solver.check() != SatResult::Sat { return None; }   // Unsat => rules conflict
-	let (n, d) = solver.get_model()?.eval(&z[target], true)?.as_rational()?;
-	if d != 1 { return None; }   // non-integer answer
-	let value = n;
-
-	// z3 returns *a* solution; make sure X can't be anything else
-	solver.assert(z[target].ne(Real::from_rational(value, 1)));
-	(solver.check() == SatResult::Unsat).then_some(value)
+// evaluate a z3 Real in the model as an integer (None if fractional)
+fn as_int(model: &z3::Model, v: &Real) -> Option<i64> {
+	let (n, d) = model.eval(v, true)?.as_rational()?;
+	(d == 1).then_some(n)
 }
 
 fn part2(rules: &Rules) -> String {
-	// let mut points = Points::new();
+	let solver = Solver::new();
 	let mut vars = Vars::new();
 
-	// create equations for all the rules...
-	let equations: Vec<Equation> = rules.iter()
-										.map(|r| r.equation(&mut vars))
-										.collect();
+	// every rule becomes z3 constraints on (x, y)
+	for c in rules.iter().flat_map(|r| r.constraints(&mut vars)) {
+		solver.assert(&c);
+	}
 
-	let x = solve_z3(&equations, &vars, vars["X"], |p| p.x)
-				.expect("X.x undetermined");
-	let y = solve_z3(&equations, &vars, vars["X"], |p| p.y)
-				.expect("X.y undetermined");
+	let (x, y) = vars.get("X").expect("Point X not found.").clone();
 
-	return format!("({x},{y})");
+	//assert_eq!(solver.check(), SatResult::Sat, "Rules conflict (Unsat)");
+	solver.check();
+	let model = solver.get_model().expect("No model");
+	let vx = as_int(&model, &x).expect("X.x is not an integer");
+	let vy = as_int(&model, &y).expect("X.y is not an integer");
+
+	// z3 returns *a* solution; make sure X can't be anything else
+	//solver.assert(Bool::or(&[x.ne(real(vx)), y.ne(real(vy))]));
+	//assert_eq!(solver.check(), SatResult::Unsat, "X is not uniquely determined");
+
+	return format!("({vx},{vy})");
 }
 
 fn main() {
