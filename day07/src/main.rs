@@ -4,7 +4,7 @@ use std::process;
 use std::time::{Instant};
 use std::fmt;
 use std::collections::{HashMap};
-use z3::{Solver, SatResult, ast::Int};
+use z3::{Solver, SatResult, ast::Real};
 
 /*
 For verbose output, 
@@ -283,22 +283,24 @@ fn part1(rules: &Rules) -> String {
 fn solve_z3(eqs: &[Equation], vars: &Vars, target: usize, rhs: impl Fn(&Point) -> i64) -> Option<i64> {
 	let solver = Solver::new();
 
-	// one z3 Int per variable column
-	let z: Vec<Int> = (0..vars.len()).map(|i| Int::new_const(format!("v{i}"))).collect();
+	// one z3 Real per variable column
+	let z: Vec<Real> = (0..vars.len()).map(|i| Real::new_const(format!("v{i}"))).collect();
 
 	// Σ coeff·var = rhs
 	for e in eqs {
 		let lhs = e.terms.iter()
-			.map(|&(c, a)| &z[c] * a)
+			.map(|&(c, a)| &z[c] * Real::from_rational(a, 1))
 			.reduce(|acc, t| acc + t)?;
-		solver.assert(lhs.eq(rhs(&e.rhs)));
+		solver.assert(lhs.eq(Real::from_rational(rhs(&e.rhs), 1)));
 	}
 
 	if solver.check() != SatResult::Sat { return None; }   // Unsat => rules conflict
-	let value = solver.get_model()?.eval(&z[target], true)?.as_i64()?;
+	let (n, d) = solver.get_model()?.eval(&z[target], true)?.as_rational()?;
+	if d != 1 { return None; }   // non-integer answer
+	let value = n;
 
 	// z3 returns *a* solution; make sure X can't be anything else
-	solver.assert(z[target].ne(value));
+	solver.assert(z[target].ne(Real::from_rational(value, 1)));
 	(solver.check() == SatResult::Unsat).then_some(value)
 }
 
