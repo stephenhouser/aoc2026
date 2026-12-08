@@ -43,10 +43,13 @@ fn read_data(filename: &str) -> PasswordRules {
 			.collect();
 
 	let seed = lines[0].to_string();
-	let start = lines[1].parse().unwrap();
+	let start: usize = lines[1].parse().unwrap();
 	let length = lines[2].parse().unwrap();
 
-	return PasswordRules {seed, start, length};
+	return PasswordRules { 
+		seed: seed, 
+		start: start - 1,
+		length: length };
 }
 
 fn lengthen(seed: &String, length: usize) -> String {
@@ -69,19 +72,66 @@ fn lengthen(seed: &String, length: usize) -> String {
 	return code;
 }
 
-fn part1(rules: &PasswordRules) -> String {
+/* Return integer offset (in seed) of what should be at location `i`
+ * NOTE: 0-based index
+ */
+fn get_pos(mut i: usize, len: usize) -> usize {
+	/* 
+	string is seed followed by a sequence of blocks of length 1, 2, 3,..., k
+	seed (L) | block 0 (1) | block 1 (2) | block 2 (3) | ... | block k (k+1)
 
+	The blocks before k (the one we want) have length = k(k+1)/2
+	So block k starts at seed.len() + k(k+1)/2
+
+	The position (i) is in is the largest k where k(k+1)/2 <= i-seed.len()
+	so the block k = (sqrt(8*(i-seed.len())+1) - 1) / 2
+	and the offset t = (i-seed.len()) - k(k+1)/2
+
+	block k is in the string from [k..2k] reversed with offset k-t
+	so the index in the seed is = 2k - t
+	*/
+    while i >= len {
+        let m = i - len;
+        let k = ((8 * m + 1).isqrt() - 1) / 2;   // largest k with k(k+1)/2 <= m
+        let t = m - k * (k + 1) / 2;
+        i = 2 * k - t;
+    }
+
+    return i;
+}
+
+/* Return the character that should be at location `i` in the string
+ * constructed, without actually constructing the string.
+ * NOTE: 0-based index
+ */
+fn decode_pos(i: usize, seed: &str) -> char {
+	let seed_index = get_pos(i, seed.len());
+	return seed.as_bytes()[seed_index] as char;
+}
+
+fn part1(rules: &PasswordRules) -> String {
 	debugln!("seed={}, start={}, length={}", rules.seed, rules.start, rules.length);
 
-	let code = lengthen(&rules.seed, rules.start + rules.length);
-	let password = &code[rules.start-1 .. rules.start + rules.length - 1];
-	// debugln!("{password} length={}", code.len());
+	let start = rules.start;
+	let end = start + rules.length;
 
+	// Use original code to make string long and extract password
+	let code = lengthen(&rules.seed, end);
+
+	let password = &code[start..end];
 	return password.to_string();
 }
 
 fn part2(rules: &PasswordRules) -> String {
-	return rules.seed.to_string();
+	let start = rules.start + 100000000000000;
+	let end = start + rules.length;
+
+	// use formula to construct what should be at those positions.
+	let password = (start..end)
+			.map(|i| decode_pos(i, &rules.seed))
+			.collect();
+
+	return password;
 }
 
 fn main() {
