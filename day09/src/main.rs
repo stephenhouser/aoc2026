@@ -77,8 +77,19 @@ struct CharMapHash {
 }
 
 impl CharMapHash {
+	fn new() -> Self {
+		return CharMapHash { map: HashMap::new(), r_max: 0, c_max: 0 };
+	}
+
+	fn add(&mut self, r: i64, c: i64, ch: char) {
+		self.map.insert(Point{r, c}, ch);
+
+		self.r_max = self.r_max.max(r+1);
+		self.c_max = self.c_max.max(c+1);
+	}
+
 	#[allow(unused)]
-    fn new(chars: &Vec<Vec<char>>) -> Self {
+    fn load(chars: &Vec<Vec<char>>) -> Self {
 		let mut map: HashMap<Point, char> = HashMap::new();
 
 		let mut c_max = 0;
@@ -120,10 +131,13 @@ impl CharMapHash {
 
 	fn get_neighbors(&self, r: i64, c: i64) -> Vec<Point> {
 		let mut neighbors: Vec<Point> = Vec::new();
+		let directions = [
+			Point{r:-1, c: 0}, Point{r:1, c:0}, 
+			Point{r: 0, c:-1}, Point{r:0, c:1}
+		];
 
 		let p = Point{ r, c };
-		for d in [Point{r:-1, c:0}, Point{r:1, c:0}, 
-					Point{r:0, c:-1}, Point{r:0, c:1}] {
+		for d in directions {
 			let p = add_points(&p, &d);
 			if self.map.contains_key(&p) {
 				neighbors.push(p);
@@ -132,6 +146,46 @@ impl CharMapHash {
 		}
 
 		return neighbors;
+	}
+
+	fn get_neighbor_code(&self, r: i64, c: i64) -> u8 {
+		let mut code = 0b0000;
+
+		let p = Point{ r, c };
+
+		let above = add_points(&p, &Point{r:-1, c: 0});
+		if let Some(a) = self.get_point(&above) && ".F7|".contains(a) {
+			if a != '.' {
+				code |= 0b10000000;
+			}
+			code |= 0b1000;
+		}
+
+		let left  = add_points(&p, &Point{r: 0, c:-1});
+		if let Some(a) = self.get_point(&left) && ".FL-".contains(a) {
+			if a != '.' {
+				code |= 0b01000000;
+			}
+			code |= 0b0100;
+		}
+
+		let below = add_points(&p, &Point{r: 1, c: 0});
+		if let Some(a) = self.get_point(&below) && ".LJ|".contains(a) {
+			if a != '.' {
+				code |= 0b00100000;
+			}
+			code |= 0b0010;
+		}
+
+		let right = add_points(&p, &Point{r: 0, c: 1});
+		if let Some(a) = self.get_point(&right) && ".J7-".contains(a) {
+			if a != '.' {
+				code |= 0b00010000;
+			}
+			code |= 0b0001;
+		}
+
+		return code;
 	}
 }
 
@@ -160,23 +214,100 @@ fn read_data(filename: &str) -> CharMap {
         .map(|l| l.chars().collect())   // &str → Vec<char>
         .collect();                     // Iterator<Vec<char>> → Vec<Vec<char>>
 
-    return CharMap::new(&chars);
+    return CharMap::load(&chars);
+}
+
+fn resolve(map: &CharMap) -> (CharMap, usize) {
+	let mut changes = 0;
+	let mut next = CharMap::new();
+
+	for r in 0..map.r_max {
+		for c in 0..map.c_max {
+			let ch = map.get(r, c).unwrap();
+			// debug!("{ch}:");
+			if ch == '.' {
+				let code = map.get_neighbor_code(r, c);
+				debug!("{code:08b} ");
+				// 1 means must connect in high bits
+				match (code >> 4, code & 0xF) {
+					(0b0000, 0b0011) | (0b0001, 0b0011) | (0b0010, 0b0011) | (0b011, _)
+						=> { changes += 1; next.add(r, c, 'F') }
+					(0b000, 0b00110) | (0b0010, 0b0110) | (0b0100, 0b0110) | (0b0110, _)
+						=> { changes += 1; next.add(r, c, '7') }
+					(0b0000, 0b1100) | (0b0100, 0b1100) | (0b1000, 0b1100) | (0b1100, _)
+						=> { changes += 1; next.add(r, c, 'J') }
+					(0b0000, 0b1001) | (0b0001, 0b1001) | (0b1000, 0b1001) | (0b1001, _)
+						=> { changes += 1; next.add(r, c, 'L') }
+					(0b0000, 0b0101) | (0b0100, 0b0101) | (0b0001, 0b0101) | (0b0101, _)
+						=> { changes += 1; next.add(r, c, '-') }
+					(0b0000, 0b1010) | (0b1000, 0b1010) | (0b0010, 0b1010) | (0b1010, _)
+						=> { changes += 1; next.add(r, c, '|') }
+					(     _ ,     _) => { next.add(r, c, ch) }
+				}
+				// debug!(":{}", next.get(r, c).unwrap());
+			} else {
+				debug!("{ch} {ch} {ch} {ch}  ");
+				next.add(r, c, ch);
+			}
+		}
+		debugln!();
+	}
+
+	return (next, changes);
+}
+
+
+fn pcb_cost(pcb: &CharMap) -> u64 {
+	fn position_factor(p: &Point) -> u64 {
+		let r = p.r as u64;
+		let c = p.c as u64;
+		return 1 + r + (c * 1000);
+	}
+
+	fn trace_time(trace: char) -> u64 {
+		match trace {
+			'|' => {  2 }
+			'-' => {  3 }
+			'F' => {  5 }
+			'7' => {  7 }
+			'L' => { 11 }
+			'J' => { 13 }
+			 _  => {  0 }
+		}
+	}
+
+	let xmas = Point{r: 25, c:2 };
+	// println!("DEBUG={}", position_factor(&xmas));
+
+	let cost = pcb.map.iter()
+		.map(|(p, ch)| {
+			let r = p.r;
+			let c = p.c;
+			let tt = trace_time(*ch);
+			let pf = position_factor(p);
+			let s = tt * pf;
+			// println!("({r},{c})={ch}: trace={tt}, pos={pf} = {s}");
+			s
+		})
+		.sum();
+
+	return cost;
 }
 
 fn part1(map: &CharMap) -> u64 {
 	println!("{map}");
 
-	for r in 0..map.r_max {
-		for c in 0..map.c_max {
-			let neighbors = map.get_neighbors(r, c);
-			print!("{}", neighbors.len());
-		}
-		println!();
+	let (mut current, mut changes) = resolve(map);
+
+	while changes > 0 {
+		println!("\nchanges={changes}");
+		println!("{current}");
+	
+		let (next, c) = resolve(&current);
+		(current, changes) = (next, c);
 	}
-
-
-
-	return map.map.len() as u64;
+	
+	return pcb_cost(&current);
 }
 
 fn part2(map: &CharMap) -> u64 {
