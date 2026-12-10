@@ -203,6 +203,10 @@ impl CharMapHash {
 
 		return code;
 	}
+
+	// fn trace(&self, p: &Point, dir: &Point) -> Point {
+
+	// }
 }
 
 impl fmt::Display for CharMapHash {
@@ -306,14 +310,26 @@ fn pcb_cost(pcb: &CharMap) -> u64 {
 	return cost;
 }
 
-fn monkey_patch(r: i64, c: i64, map: &CharMap) -> char {
+fn monkey_patch(r: i64, c: i64, map: &CharMap) -> Option<char> {
 	let code = map.get_neighbor_code(r, c);
-	debug!("{code:08b} ");
+	debug!("monkey patch ({r},{c})={code:08b} ");
+
 	// 1 means must connect in high bits
 	match (code >> 4, code & 0xF) {
-		(0b0100, 0b0111)
+		(0b0110, _) | (0b0100, 0b0111)
 			=> { '7' }
-		(0b1000, 0b1011)
+		(0b0011, _)
+			=> { 'F' }
+		(0b1001, _) | (0b1000, 0b1011)
+			=> { 'L' }
+		(0b1100, _)
+			=> { 'J' }
+		(0b0101, _)
+			=> { '-' }
+		(0b1010, _)
+			=> { '|' }	
+		(0b1000, 0b1011) | (0b1010, 0b1011) | (0b1000, 0b1010) |
+		(0b0010, 0b1011) | (0b0010, 0b1010)
 			=> { '|' }
 		(     _ ,     _) => { '.' }
 	}
@@ -325,13 +341,17 @@ fn part1(map: &CharMap) -> u64 {
 	let (mut current, mut changes) = resolve(map);
 
 	while changes > 0 {
-		println!("\nchanges={changes}");
-		println!("{current}");
-	
+		debugln!();
 		let (next, c) = resolve(&current);
+
 		(current, changes) = (next, c);
 
-		println!("empty spaces={}", current.empty_spaces());
+		if changes == 0 {
+			print!("\nchanges={changes} ");
+			println!("empty spaces={}", current.empty_spaces());
+			println!("{current}");	
+		}
+	
 		if changes == 0 && current.empty_spaces() != 0 {
 			if let Some(p) = current.find('.') {
 				let ch = monkey_patch(p.r, p.c, &current);
