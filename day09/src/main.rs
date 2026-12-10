@@ -88,6 +88,10 @@ impl CharMapHash {
 		self.c_max = self.c_max.max(c+1);
 	}
 
+	fn empty_spaces(&self) -> i64 {
+		return (self.r_max * self.c_max) - self.map.len() as i64;
+	}
+
 	#[allow(unused)]
     fn load(chars: &Vec<Vec<char>>) -> Self {
 		let mut map: HashMap<Point, char> = HashMap::new();
@@ -124,6 +128,18 @@ impl CharMapHash {
 		if 0 <= r && r < self.r_max && 0 <= c && c < self.c_max {
 			let p = Point{ r, c };
 			return Some(self.map.get(&p).copied().unwrap_or('.' ));
+		}
+
+		return None;
+	}
+	
+	fn find(&self, ch: char) -> Option<Point> {
+		for r in 0..self.r_max {
+			for c in 0..self.c_max {
+				if let Some(ch) = self.get(r, c) && ch == '.' {
+					return Some(Point {r, c});
+				}
+			}
 		}
 
 		return None;
@@ -242,7 +258,7 @@ fn resolve(map: &CharMap) -> (CharMap, usize) {
 						=> { changes += 1; next.add(r, c, '-') }
 					(0b0000, 0b1010) | (0b1000, 0b1010) | (0b0010, 0b1010) | (0b1010, _)
 						=> { changes += 1; next.add(r, c, '|') }
-					(     _ ,     _) => { next.add(r, c, ch) }
+					(     _ ,     _) => { /* next.add(r, c, ch) */ }
 				}
 				// debug!(":{}", next.get(r, c).unwrap());
 			} else {
@@ -255,7 +271,6 @@ fn resolve(map: &CharMap) -> (CharMap, usize) {
 
 	return (next, changes);
 }
-
 
 fn pcb_cost(pcb: &CharMap) -> u64 {
 	fn position_factor(p: &Point) -> u64 {
@@ -276,13 +291,10 @@ fn pcb_cost(pcb: &CharMap) -> u64 {
 		}
 	}
 
-	let xmas = Point{r: 25, c:2 };
-	// println!("DEBUG={}", position_factor(&xmas));
-
 	let cost = pcb.map.iter()
 		.map(|(p, ch)| {
-			let r = p.r;
-			let c = p.c;
+			// let r = p.r;
+			// let c = p.c;
 			let tt = trace_time(*ch);
 			let pf = position_factor(p);
 			let s = tt * pf;
@@ -292,6 +304,19 @@ fn pcb_cost(pcb: &CharMap) -> u64 {
 		.sum();
 
 	return cost;
+}
+
+fn monkey_patch(r: i64, c: i64, map: &CharMap) -> char {
+	let code = map.get_neighbor_code(r, c);
+	debug!("{code:08b} ");
+	// 1 means must connect in high bits
+	match (code >> 4, code & 0xF) {
+		(0b0100, 0b0111)
+			=> { '7' }
+		(0b1000, 0b1011)
+			=> { '|' }
+		(     _ ,     _) => { '.' }
+	}
 }
 
 fn part1(map: &CharMap) -> u64 {
@@ -305,8 +330,17 @@ fn part1(map: &CharMap) -> u64 {
 	
 		let (next, c) = resolve(&current);
 		(current, changes) = (next, c);
+
+		println!("empty spaces={}", current.empty_spaces());
+		if changes == 0 && current.empty_spaces() != 0 {
+			if let Some(p) = current.find('.') {
+				let ch = monkey_patch(p.r, p.c, &current);
+				current.add(p.r, p.c, ch);
+				changes += 1;
+			}
+		}
 	}
-	
+
 	return pcb_cost(&current);
 }
 
